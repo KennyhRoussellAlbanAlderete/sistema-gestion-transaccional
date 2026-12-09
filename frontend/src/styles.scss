@@ -1,0 +1,37 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap-icons/font/bootstrap-icons.css';
+
+:root {
+  --sgt-primary: #12355b;
+}
+
+body {
+  background-color: #f4f6f9;
+}
+
+.bg-primary-subtle-dark {
+  background-color: var(--sgt-primary);
+}
+
+.card {
+  border: 0;
+  box-shadow: 0 1px 3px rgba(18, 53, 91, 0.08);
+}
+
+.kpi-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.table > :not(caption) > * > * {
+  vertical-align: middle;
+}
+
+.font-monospace-sm {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.85rem;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
