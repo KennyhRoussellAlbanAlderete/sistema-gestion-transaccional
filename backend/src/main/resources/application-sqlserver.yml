@@ -1,0 +1,12 @@
+# Perfil SQL Server. El esquema y los procedimientos almacenados se crean con los scripts de /database.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=SGT;encrypt=true;trustServerCertificate=true}
+    username: ${DB_USER:sgt_app}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.SQLServerDialect

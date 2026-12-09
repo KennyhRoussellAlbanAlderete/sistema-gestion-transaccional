@@ -1,0 +1,18 @@
+# Perfil de desarrollo: base de datos H2 en memoria y datos ficticios generados al iniciar.
+# Las credenciales de este archivo son SOLO para desarrollo local.
+spring:
+  datasource:
+    url: jdbc:h2:mem:sgt;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  jwt:
+    # Clave de desarrollo (Base64, 256 bits). En producción se define con APP_JWT_SECRET.
+    secret: ZGV2LXNlY3JldC1rZXktc2d0LTIwMjYtc29sby1wYXJhLWRlc2Fycm9sbG8h
+  seed:
+    admin-password: Admin123!
+    analista-password: Analista123!

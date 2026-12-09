@@ -1,0 +1,46 @@
+# Levanta SQL Server 2022, crea el esquema/procedimientos/datos y arranca la API con el perfil sqlserver.
+# Uso: copiar .env.example a .env, completar las contraseñas y ejecutar `docker compose up --build`.
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Defina MSSQL_SA_PASSWORD en .env}
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+
+  db-init:
+    image: mcr.microsoft.com/mssql-tools
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    volumes:
+      - ./database:/scripts:ro
+    environment:
+      SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      SGT_APP_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD en .env}
+    entrypoint: >
+      bash -c "for f in /scripts/01_schema.sql /scripts/02_stored_procedures.sql /scripts/03_seed.sql; do
+                 /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P \"$$SA_PASSWORD\" -b -i $$f -v SGT_APP_PASSWORD=\"$$SGT_APP_PASSWORD\" || exit 1;
+               done"
+
+  api:
+    build: ./backend
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: sqlserver
+      DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=SGT;encrypt=true;trustServerCertificate=true
+      DB_USER: sgt_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Defina APP_JWT_SECRET en .env}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Defina APP_ADMIN_PASSWORD en .env}
+      APP_ANALISTA_PASSWORD: ${APP_ANALISTA_PASSWORD:?Defina APP_ANALISTA_PASSWORD en .env}
+    ports:
+      - "8080:8080"

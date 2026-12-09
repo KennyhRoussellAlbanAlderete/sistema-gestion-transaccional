@@ -1,0 +1,180 @@
+{
+  "info": {
+    "name": "Sistema de Gestión Transaccional",
+    "description": "Pruebas de la API REST. Ejecutar primero 'Login admin' para guardar el token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "token", "value": "" },
+    { "key": "ventaId", "value": "" },
+    { "key": "incidenciaId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login admin",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Devuelve token JWT', () => pm.expect(body.token.split('.')).to.have.lengthOf(3));",
+              "pm.test('Rol ADMIN', () => pm.expect(body.rol).to.eql('ADMIN'));",
+              "pm.collectionVariables.set('token', body.token);"
+            ]}
+          }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin123!\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login con contraseña incorrecta",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 401', () => pm.response.to.have.status(401));",
+              "pm.test('Mensaje genérico', () => pm.expect(pm.response.json().mensaje).to.eql('Usuario o contraseña incorrectos'));"
+            ]}
+          }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"incorrecta\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comercios",
+      "item": [
+        {
+          "name": "Buscar comercios",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Respuesta paginada', () => pm.expect(pm.response.json()).to.have.property('totalElements'));"
+            ]}
+          }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/comercios?q=sabor&page=0&size=10" }
+        },
+        {
+          "name": "Terminales de un comercio",
+          "request": { "method": "GET", "url": "{{baseUrl}}/comercios/1/terminales" }
+        },
+        {
+          "name": "Crear comercio (validación)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 400 por RUC inválido', () => pm.response.to.have.status(400));"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ruc\": \"123\",\n  \"razonSocial\": \"Prueba S.A.C.\",\n  \"nombreComercial\": \"Prueba\",\n  \"mcc\": \"5411\"\n}" },
+            "url": "{{baseUrl}}/comercios"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transacciones",
+      "item": [
+        {
+          "name": "Ventas aprobadas recientes",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().content;",
+              "pm.test('PAN siempre enmascarado', () => data.forEach(t => pm.expect(t.panEnmascarado).to.match(/^\\d{6}\\*+\\d{4}$/)));",
+              "if (data.length) pm.collectionVariables.set('ventaId', data[0].id);"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transacciones?estado=APROBADA&tipo=VENTA&size=5"
+          }
+        },
+        {
+          "name": "Transacciones denegadas VISA",
+          "request": { "method": "GET", "url": "{{baseUrl}}/transacciones?estado=DENEGADA&marca=VISA&size=20" }
+        },
+        {
+          "name": "Anular venta",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Genera ANULACION', () => pm.expect(pm.response.json().tipo).to.eql('ANULACION'));"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"motivo\": \"Cliente desistió de la compra\"\n}" },
+            "url": "{{baseUrl}}/transacciones/{{ventaId}}/anulacion"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Incidencias",
+      "item": [
+        {
+          "name": "Registrar incidencia",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('incidenciaId', pm.response.json().id);"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"comercioId\": 1,\n  \"tipo\": \"DOBLE_COBRO\",\n  \"prioridad\": \"ALTA\",\n  \"titulo\": \"Cliente reporta doble cargo\",\n  \"descripcion\": \"El tarjetahabiente observa dos cargos por el mismo consumo.\"\n}" },
+            "url": "{{baseUrl}}/incidencias"
+          }
+        },
+        {
+          "name": "Resolver incidencia",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"RESUELTA\",\n  \"solucion\": \"Se confirmó un único cargo; el segundo fue una preautorización liberada.\"\n}" },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/estado"
+          }
+        },
+        {
+          "name": "Incidencias abiertas de prioridad ALTA",
+          "request": { "method": "GET", "url": "{{baseUrl}}/incidencias?estado=ABIERTA&prioridad=ALTA" }
+        }
+      ]
+    },
+    {
+      "name": "Reportes",
+      "item": [
+        { "name": "Dashboard (últimos 7 días)", "request": { "method": "GET", "url": "{{baseUrl}}/reportes/dashboard" } },
+        { "name": "Resumen por comercio", "request": { "method": "GET", "url": "{{baseUrl}}/reportes/por-comercio" } },
+        { "name": "Resumen por marca", "request": { "method": "GET", "url": "{{baseUrl}}/reportes/por-marca" } },
+        { "name": "Conciliación de hoy", "request": { "method": "GET", "url": "{{baseUrl}}/reportes/conciliacion" } }
+      ]
+    }
+  ]
+}
